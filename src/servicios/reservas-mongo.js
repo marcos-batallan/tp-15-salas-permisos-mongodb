@@ -161,9 +161,11 @@ function crearServicioReservasMongo({
     };
   }
 
-  async function reemplazar(id, datos) {
-    comprobarId(id);
+  async function reemplazar(id, datos, usuarioId) {
+    await comprobarPropiedad(id, usuarioId);
+
     const reemplazo = {
+      propietario: usuarioId,
       estudiante: datos.estudiante,
       email: datos.email,
       sala: datos.sala,
@@ -172,11 +174,15 @@ function crearServicioReservasMongo({
       personas: datos.personas,
       estado: datos.estado,
     };
-    const documento = await Reserva.findOneAndReplace({ _id: id }, reemplazo, {
-      runValidators: true,
-      returnDocument: "after",
-      upsert: false,
-    });
+    const documento = await Reserva.findOneAndReplace(
+      { _id: id, propietario: usuarioId },
+      reemplazo,
+      {
+        runValidators: true,
+        returnDocument: "after",
+        upsert: false,
+      },
+    );
     return documento ? representarReserva(documento) : null;
   }
 
@@ -199,9 +205,12 @@ function crearServicioReservasMongo({
     return documento ? representarReserva(documento) : null;
   }
 
-  async function eliminar(id) {
-    comprobarId(id);
-    const resultado = await Reserva.deleteOne({ _id: id });
+  async function eliminar(id, usuarioId) {
+    await comprobarPropiedad(id, usuarioId);
+    const resultado = await Reserva.deleteOne({
+      _id: id,
+      propietario: usuarioId,
+    });
     return resultado.deletedCount === 1;
   }
 

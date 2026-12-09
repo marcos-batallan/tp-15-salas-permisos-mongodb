@@ -118,21 +118,55 @@ function crearControladorReservas(servicioReservas) {
 
   async function guardarEditarReserva(req, res) {
     const id = req.params.id;
-    const datos = req.body;
+    const usuarioId = req.session.usuario.id;
+
+    // 1. Comprobar la propiedad antes de procesar el formulario.
+    try {
+      await servicioReservas.comprobarPropiedad(id, usuarioId);
+    } catch (error) {
+      if (error.codigo === "ID_INVALIDO") {
+        return res.status(400).render("no-encontrado", {
+          titulo: "Identificador inválido",
+          mensaje: "El identificador de la reserva no tiene un formato válido.",
+        });
+      }
+
+      if (error.estadoPermiso === 403) {
+        return res.status(403).render("no-encontrado", {
+          titulo: "Acceso denegado",
+          mensaje: error.message,
+        });
+      }
+
+      if (error.estadoPermiso === 404) {
+        return res.status(404).render("no-encontrado", {
+          titulo: "Reserva no encontrada",
+          mensaje: error.message,
+        });
+      }
+
+      throw error;
+    }
+
+    // 2. Obtener los datos y las opciones del formulario.
+    const datos = req.body ?? {};
+
     const { salasPermitidas, turnosPermitidos } =
       servicioReservas.obtenerOpciones();
 
     const valores = {
-      estudiante: typeof datos?.estudiante === "string" ? datos.estudiante : "",
-      email: typeof datos?.email === "string" ? datos.email : "",
-      sala: typeof datos?.sala === "string" ? datos.sala : "",
-      fecha: typeof datos?.fecha === "string" ? datos.fecha : "",
-      turno: typeof datos?.turno === "string" ? datos.turno : "",
-      personas: typeof datos?.personas === "string" ? datos.personas : "",
-      estado: typeof datos?.estado === "string" ? datos.estado : "",
+      estudiante: typeof datos.estudiante === "string" ? datos.estudiante : "",
+      email: typeof datos.email === "string" ? datos.email : "",
+      sala: typeof datos.sala === "string" ? datos.sala : "",
+      fecha: typeof datos.fecha === "string" ? datos.fecha : "",
+      turno: typeof datos.turno === "string" ? datos.turno : "",
+      personas: typeof datos.personas === "string" ? datos.personas : "",
+      estado: typeof datos.estado === "string" ? datos.estado : "",
     };
 
+    // 3. Validar los campos recibidos.
     const errores = [];
+
     const camposPermitidos = [
       "estudiante",
       "email",
@@ -143,7 +177,7 @@ function crearControladorReservas(servicioReservas) {
       "estado",
     ];
 
-    if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+    if (typeof datos !== "object" || Array.isArray(datos)) {
       errores.push("Los datos enviados no tienen un formato válido.");
     } else {
       const camposNoPermitidos = Object.keys(datos).filter(
@@ -201,6 +235,7 @@ function crearControladorReservas(servicioReservas) {
         errores.push("El estado debe ser pendiente o confirmada.");
       }
 
+      // 4. Construir el reemplazo y guardar la reserva.
       if (errores.length === 0) {
         const reservaValidada = {
           estudiante,
@@ -221,49 +256,24 @@ function crearControladorReservas(servicioReservas) {
           turnosPermitidos,
         };
 
-        try {
-          await servicioReservas.comprobarPropiedad(id, req.session.usuario.id);
-          const reserva = await servicioReservas.reemplazar(
-            id,
-            reservaValidada,
-          );
+        const reserva = await servicioReservas.reemplazar(
+          id,
+          reservaValidada,
+          usuarioId,
+        );
 
-          if (!reserva) {
-            return res.status(404).render("no-encontrado", {
-              titulo: "Reserva no encontrada",
-              mensaje: "No existe una reserva con ese identificador.",
-            });
-          }
-
-          return res.redirect(303, `/reservas/${reserva.id}`);
-        } catch (error) {
-          if (error.codigo === "ID_INVALIDO") {
-            return res.status(400).render("no-encontrado", {
-              titulo: "Identificador inválido",
-              mensaje:
-                "El identificador de la reserva no tiene un formato válido.",
-            });
-          }
-
-          if (error.estadoPermiso === 403) {
-            return res.status(403).render("no-encontrado", {
-              titulo: "Acceso denegado",
-              mensaje: error.message,
-            });
-          }
-
-          if (error.estadoPermiso === 404) {
-            return res.status(404).render("no-encontrado", {
-              titulo: "Reserva no encontrada",
-              mensaje: error.message,
-            });
-          }
-
-          throw error;
+        if (!reserva) {
+          return res.status(404).render("no-encontrado", {
+            titulo: "Reserva no encontrada",
+            mensaje: "No existe una reserva con ese identificador.",
+          });
         }
+
+        return res.redirect(303, `/reservas/${reserva.id}`);
       }
     }
 
+    // 5. Si hay errores, volver a mostrar el formulario.
     return res.status(400).render("reservas/editar", {
       titulo: "Editar reserva",
       id,
@@ -366,7 +376,10 @@ function crearControladorReservas(servicioReservas) {
     let reserva;
 
     try {
-      reserva = await servicioReservas.obtenerPorId(id);
+      reserva = await servicioReservas.comprobarPropiedad(
+        id,
+        req.session.usuario.id,
+      );
     } catch (error) {
       if (error.codigo === "ID_INVALIDO") {
         return res.status(400).render("no-encontrado", {
@@ -374,7 +387,18 @@ function crearControladorReservas(servicioReservas) {
           mensaje: "El identificador de la reserva no tiene un formato válido.",
         });
       }
-
+      if (error.estadoPermiso === 403) {
+        return res.status(403).render("no-encontrado", {
+          titulo: "Acceso denegado",
+          mensaje: error.message,
+        });
+      }
+      if (error.estadoPermiso === 404) {
+        return res.status(404).render("no-encontrado", {
+          titulo: "Reserva no encontrada",
+          mensaje: error.message,
+        });
+      }
       throw error;
     }
 
@@ -393,6 +417,37 @@ function crearControladorReservas(servicioReservas) {
 
   async function guardarEliminarReserva(req, res) {
     const id = req.params.id;
+    const usuarioId = req.session.usuario.id;
+
+    // Primero comprobamos que la reserva pertenezca al usuario.
+    try {
+      await servicioReservas.comprobarPropiedad(id, usuarioId);
+    } catch (error) {
+      if (error.codigo === "ID_INVALIDO") {
+        return res.status(400).render("no-encontrado", {
+          titulo: "Identificador inválido",
+          mensaje: "El identificador de la reserva no tiene un formato válido.",
+        });
+      }
+
+      if (error.estadoPermiso === 403) {
+        return res.status(403).render("no-encontrado", {
+          titulo: "Acceso denegado",
+          mensaje: error.message,
+        });
+      }
+
+      if (error.estadoPermiso === 404) {
+        return res.status(404).render("no-encontrado", {
+          titulo: "Reserva no encontrada",
+          mensaje: error.message,
+        });
+      }
+
+      throw error;
+    }
+
+    // Después validamos la confirmación del formulario.
     const datos = req.body;
 
     const campos =
@@ -412,7 +467,7 @@ function crearControladorReservas(servicioReservas) {
       });
     }
 
-    const eliminado = await servicioReservas.eliminar(id);
+    const eliminado = await servicioReservas.eliminar(id, usuarioId);
 
     if (!eliminado) {
       return res.status(404).render("no-encontrado", {
@@ -558,7 +613,10 @@ function crearControladorReservas(servicioReservas) {
   }
 
   async function eliminarApi(req, res) {
-    const eliminado = await servicioReservas.eliminar(req.params.id);
+    const eliminado = await servicioReservas.eliminar(
+      req.params.id,
+      req.session.usuario.id,
+    );
     if (!eliminado) {
       return res.status(404).json({
         error: "Reserva no encontrada.",
@@ -571,6 +629,7 @@ function crearControladorReservas(servicioReservas) {
     const reserva = await servicioReservas.reemplazar(
       req.params.id,
       req.cambiosValidos,
+      req.session.isuario.id,
     );
     if (!reserva) {
       return res.status(404).json({ error: "Reserva no encontrada." });
