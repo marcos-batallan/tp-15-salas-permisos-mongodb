@@ -17,6 +17,8 @@
         <% } %>
 
             <form action="/reservas" method="post" novalidate>
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                
                 <div class="campo">
                     <label for="estudiante">Estudiante</label>
                     <input type="text" id="estudiante" name="estudiante" value="<%= valores.estudiante || '' %>"

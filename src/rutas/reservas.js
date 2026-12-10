@@ -8,7 +8,6 @@ function crearRouterReservas(controladorReservas, validarReserva) {
   router.use(prepararAreaReservas);
 
   router.get("/", controladorReservas.listarReservas);
-
   router.get("/nueva", exigirSesion, controladorReservas.mostrarNuevaReserva);
 
   router.get(
@@ -43,6 +42,8 @@ function crearRouterReservas(controladorReservas, validarReserva) {
     exigirSesion,
     controladorReservas.guardarEliminarReserva,
   );
+
+  router.get("/:id/autor", exigirSesion, controladorReservas.mostrarAutor);
 
   router.get("/:id", controladorReservas.mostrarDetalleReserva);
   router.post(

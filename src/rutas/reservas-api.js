@@ -10,6 +10,7 @@ function crearRouterReservasApi(controladorReservas, validarReserva) {
 
   router.get("/", controladorReservas.listarApi);
   router.get("/consulta", controladorReservas.consultarApi);
+  router.get("/:id/autor", exigirSesion, controladorReservas.autorApi);
   router.get("/:id", controladorReservas.obtenerApi);
   router.post("/", exigirSesion, validarReserva, controladorReservas.crearApi);
   router.delete("/:id", exigirSesion, controladorReservas.eliminarApi);

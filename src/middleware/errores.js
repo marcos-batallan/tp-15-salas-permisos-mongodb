@@ -51,6 +51,7 @@ function crearManejadorErrores({
       mensaje = "El filtro de sala no es válido.";
     }
 
+    console.error(error);
     console.error("Solicitud fallida:", res.locals.solicitudId, error.name);
 
     // Respuestas de la API: siempre JSON.

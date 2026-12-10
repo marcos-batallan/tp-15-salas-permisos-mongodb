@@ -62,6 +62,25 @@ function crearServicioReservasMongo({
     return representarReserva(documento);
   }
 
+  async function obtenerAutor(id, usuarioId) {
+    // Primero comprobamos la propiedad y los posibles errores.
+    await comprobarPropiedad(id, usuarioId);
+    // Después consultamos la reserva y su cuenta creadora.
+    const documento = await Reserva.findOne({
+      _id: id,
+      propietario: usuarioId,
+    })
+      .populate("propietario", "email")
+      .lean();
+    if (!documento?.propietario) {
+      return null;
+    }
+    return {
+      id: documento.propietario._id.toString(),
+      email: documento.propietario.email,
+    };
+  }
+
   async function listar() {
     const documentos = await Reserva.find().lean();
     return documentos.map(representarReserva);
@@ -216,6 +235,7 @@ function crearServicioReservasMongo({
 
   return {
     comprobarPropiedad,
+    obtenerAutor,
     listar,
     consultar,
     buscar,

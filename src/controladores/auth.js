@@ -1,5 +1,6 @@
 const { nombreCookie, opcionesCookie } = require("../config/sesion");
 const usuarios = require("../servicios/usuarios");
+const { randomBytes } = require("node:crypto");
 
 function esApi(req) {
   return req.baseUrl === "/api/auth";
@@ -41,6 +42,7 @@ async function ingresar(req, res, next) {
     if (error) return next(error);
 
     req.session.usuario = usuario;
+    req.session.csrfToken = randomBytes(32).toString("hex");
 
     req.session.save((fallo) => {
       if (fallo) return next(fallo);

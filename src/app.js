@@ -1,3 +1,4 @@
+const { protegerFormularios } = require("./middleware/csrf");
 const express = require("express");
 const expressLayouts = require("express-ejs-layouts");
 const morgan = require("morgan");
@@ -18,6 +19,7 @@ const { crearSesion, compartirUsuario } = require("./config/sesion");
 function crearApp({ servicioReservas, formatoRegistro }) {
   const app = express();
   app.locals.usuario = null;
+  app.locals.csrfToken = "";
   const controlador = crearControladorReservas(servicioReservas);
   const validarReserva = crearValidadorReserva(servicioReservas);
 
@@ -34,6 +36,7 @@ function crearApp({ servicioReservas, formatoRegistro }) {
   app.use(express.json());
   app.use(crearSesion());
   app.use(compartirUsuario);
+  app.use(protegerFormularios);
   app.use("/auth", crearRouterAuth());
   app.use("/api/auth", crearRouterAuthApi());
 

@@ -17,9 +17,9 @@
   <% } %>
 
   <form
-    action="/reservas/<%= id %>/estado"
-    method="POST"
-  >
+    action="/reservas/<%= id %>/estado" method="POST">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    
     <div class="campo-formulario">
       <label for="estado">Estado de la reserva</label>
 

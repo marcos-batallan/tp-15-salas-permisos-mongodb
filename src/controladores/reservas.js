@@ -2,6 +2,27 @@ const { URLSearchParams } = require("node:url");
 const { leerCriterios } = require("../servicios/criterios-reservas");
 
 function crearControladorReservas(servicioReservas) {
+  async function mostrarAutor(req, res) {
+    const autor = await servicioReservas.obtenerAutor(
+      req.params.id,
+      req.session.usuario.id,
+    );
+
+    return res.render("reservas/autor", {
+      titulo: "Cuenta creadora",
+      autor,
+    });
+  }
+
+  async function autorApi(req, res) {
+    const autor = await servicioReservas.obtenerAutor(
+      req.params.id,
+      req.session.usuario.id,
+    );
+
+    return res.json({ autor });
+  }
+
   async function listarReservas(req, res) {
     const criterios = leerCriterios(req.query);
     const resultado = await servicioReservas.buscar(criterios);
@@ -629,7 +650,7 @@ function crearControladorReservas(servicioReservas) {
     const reserva = await servicioReservas.reemplazar(
       req.params.id,
       req.cambiosValidos,
-      req.session.isuario.id,
+      req.session.usuario.id,
     );
     if (!reserva) {
       return res.status(404).json({ error: "Reserva no encontrada." });
@@ -650,6 +671,8 @@ function crearControladorReservas(servicioReservas) {
   }
 
   return {
+    mostrarAutor,
+    autorApi,
     listarReservas,
     mostrarNuevaReserva,
     mostrarDetalleReserva,

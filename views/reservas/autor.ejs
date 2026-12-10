@@ -1,0 +1,19 @@
+<section class="detalle-reserva">
+    <h1><%= titulo %></h1>
+
+    <% if (autor) { %>
+        <dl class="ficha-reserva">
+            <dt>ID de la cuenta:</dt>
+            <dd><%= autor.id %></dd>
+
+            <dt>Email:</dt>
+            <dd><%= autor.email %></dd>
+        </dl>
+    <% } else { %>
+        <p>La cuenta creadora ya no está disponible.</p>
+    <% } %>
+
+    <p>
+        <a href="/reservas">Volver al listado de reservas</a>
+    </p>
+</section>

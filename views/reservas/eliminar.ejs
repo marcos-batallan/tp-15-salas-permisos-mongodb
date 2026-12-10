@@ -27,9 +27,8 @@
     </p>
 
     <form
-        action="/reservas/<%= reserva.id %>/eliminar"
-        method="POST"
-    >
+        action="/reservas/<%= reserva.id %>/eliminar" method="POST">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="confirmar" value="si">
 
         <button type="submit">Confirmar eliminación</button>
