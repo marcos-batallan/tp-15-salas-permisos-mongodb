@@ -1,5 +1,6 @@
 const express = require("express");
 const auth = require("../controladores/auth");
+const { limitarIngreso } = require("../middleware/limite-ingreso");
 
 function crearRouterAuth() {
   const router = express.Router();
@@ -8,7 +9,7 @@ function crearRouterAuth() {
   router.get("/login", auth.mostrarLogin);
 
   router.post("/registro", auth.registrar);
-  router.post("/login", auth.ingresar);
+  router.post("/login", limitarIngreso, auth.ingresar);
   router.post("/salir", auth.salir);
 
   router.use(auth.manejarErrorAuth);
@@ -24,7 +25,7 @@ function crearRouterAuthApi() {
   router.get("/sesion", auth.verSesion);
 
   router.post("/registro", auth.registrar);
-  router.post("/login", auth.ingresar);
+  router.post("/login", limitarIngreso, auth.ingresar);
   router.post("/salir", auth.salir);
 
   router.use(auth.manejarErrorAuth);

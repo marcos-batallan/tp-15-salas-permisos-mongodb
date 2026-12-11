@@ -1,6 +1,7 @@
 const { protegerFormularios } = require("./middleware/csrf");
 const express = require("express");
 const expressLayouts = require("express-ejs-layouts");
+const helmet = require("helmet");
 const morgan = require("morgan");
 const path = require("node:path");
 
@@ -18,6 +19,8 @@ const { crearSesion, compartirUsuario } = require("./config/sesion");
 
 function crearApp({ servicioReservas, formatoRegistro }) {
   const app = express();
+  // Detectamos si la aplicación está en producción para configurar Helmet.
+  const esProduccion = process.env.NODE_ENV === "production";
   app.locals.usuario = null;
   app.locals.csrfToken = "";
   const controlador = crearControladorReservas(servicioReservas);
@@ -26,7 +29,16 @@ function crearApp({ servicioReservas, formatoRegistro }) {
   app.set("view engine", "ejs");
   app.set("views", path.join(__dirname, "..", "views"));
   app.set("layout", "layouts/main");
-
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          upgradeInsecureRequests: esProduccion ? [] : null,
+        },
+      },
+      strictTransportSecurity: esProduccion ? undefined : false,
+    }),
+  );
   app.use(morgan(formatoRegistro));
   app.use(crearIdentificadorSolicitud());
   app.use(medirDuracion);
