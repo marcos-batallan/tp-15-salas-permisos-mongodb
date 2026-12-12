@@ -1,166 +1,216 @@
-# TP14 -- Reservas con autenticación y sesiones
+# TP15 - Reservas de salas con autenticación, permisos y protección CSRF
 
-Aplicación web para administrar reservas de salas de estudio, desarrollada con **Node.js, Express, EJS y MongoDB** mediante Mongoose.
+## 1. Presentación del proyecto
 
-Este trabajo práctico amplía el TP13 incorporando **registro de usuarios, autenticación mediante contraseñas protegidas con bcrypt y administración de sesiones persistentes en MongoDB**.
+Este proyecto consiste en una aplicación web para gestionar reservas de salas de estudio, desarrollada con Node.js, Express, EJS y MongoDB.
 
-La aplicación conserva las funcionalidades de reservas desarrolladas anteriormente: operaciones CRUD, búsqueda por estudiante, filtro por sala, ordenamiento y paginación, tanto desde la interfaz web como desde la API REST.
+Es una continuación del trabajo práctico anterior y amplía sus funcionalidades incorporando autenticación de usuarios, control de propiedad de las reservas y protección de los formularios frente a solicitudes CSRF.
 
-Las consultas continúan siendo públicas. Para crear, editar, cambiar el estado o eliminar reservas es necesario iniciar sesión.
+Cada usuario puede registrarse e iniciar sesión para crear reservas. El sistema asigna automáticamente cada reserva a la cuenta que la creó y verifica esa propiedad antes de permitir modificaciones, cambios de estado o eliminaciones.
 
-## Tecnologías utilizadas
+La aplicación ofrece una interfaz web y una API REST que comparten las mismas reglas de validación, autenticación y autorización.
 
-- **Node.js:** >= 22.13.0 (entorno de ejecución).
-- **Express:** 5.2.1 (servidor y enrutamiento HTTP).
-- **MongoDB Atlas y Mongoose:** rango declarado `^9.11.2` (persistencia de usuarios y reservas). Base de datos `reservas_salas_u14`.
-- **EJS:** 6.0.1 y **express-ejs-layouts:** 2.5.1 (vistas HTML renderizadas en el servidor).
-- **Morgan:** 1.12.1 (registro de solicitudes HTTP).
-- **bcryptjs:** 3.0.3 (hash de contraseñas).
-- **express-session:** 1.18.2 (administración de sesiones).
-- **connect-mongo:** 5.1.0 (persistencia de sesiones en MongoDB).
-- **Prettier:** 3.9.9 y **ESLint:** 10.12.0 (formato y análisis estático del código).
-- **Postman:** herramienta opcional para probar la API REST.
+También incorpora almacenamiento persistente de las sesiones en MongoDB, limitación de intentos fallidos de inicio de sesión y cabeceras de seguridad mediante Helmet.
 
-## Requisitos previos
+## 2. Tecnologías utilizadas
 
-- Node.js 22.13.0 o superior.
-- npm.
-- Una cuenta y un clúster de MongoDB Atlas.
-- Acceso de red al clúster de MongoDB Atlas.
+- **Node.js:** entorno de ejecución de JavaScript.
+- **Express 5:** framework para gestionar el servidor, las rutas y el middleware.
+- **EJS:** motor de plantillas para generar las páginas HTML.
+- **MongoDB Atlas:** base de datos en la nube para almacenar usuarios, reservas y sesiones.
+- **Mongoose:** modelado de datos y comunicación con MongoDB.
+- **express-session:** gestión de sesiones de usuario.
+- **connect-mongo:** almacenamiento persistente de las sesiones en MongoDB.
+- **bcryptjs:** generación y verificación de hashes de contraseñas.
+- **Helmet:** configuración de cabeceras de seguridad HTTP.
+- **express-rate-limit:** limitación de intentos de inicio de sesión.
+- **Morgan:** registro de solicitudes HTTP.
+- **Prettier y ESLint:** formato y análisis estático del código.
 
-## Instalación
+## 3. Requisitos previos
 
-Clonar el repositorio y entrar en la carpeta del proyecto:
+Para instalar y ejecutar el proyecto se necesita:
+
+- Node.js 22.13.0 o una versión posterior.
+- npm, incluido con Node.js.
+- Una cuenta y una base de datos disponible en MongoDB Atlas.
+- Acceso a Internet para conectarse a la base de datos.
+
+## 4. Instalación del proyecto
+
+Clonar el repositorio:
 
 ```bash
-git clone https://github.com/marcos-batallan/tp-14-salas-sesiones-mongodb.git
-cd tp-14-salas-sesiones-mongodb
+git clone https://github.com/marcos-batallan/tp-15-salas-permisos-mongodb.git
 ```
 
-Instalar las dependencias declaradas en `package-lock.json`:
+Ingresar al directorio:
+
+```bash
+cd tp-15-salas-permisos-mongodb
+```
+
+Instalar las dependencias:
 
 ```bash
 npm install
 ```
 
-## Configuración del entorno
+Crear el archivo de variables de entorno a partir del ejemplo incluido en el repositorio.
 
-Crear un archivo `.env` a partir de `.env.example`:
+En PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+En Linux o macOS:
+
+```bash
+cp .env.example .env
+```
+
+Luego completar el archivo `.env` con los datos de conexión a MongoDB Atlas y una clave secreta para las sesiones.
+
+El archivo `.env` contiene información privada y no debe incorporarse al repositorio. El archivo `.env.example` se incluye como referencia para configurar el entorno local, es una plantilla y no contiene credenciales reales.
+
+## 5. Configuración de variables de entorno
+
+El proyecto utiliza las siguientes variables:
+
+| Variable | Descripción |
+|---|---|
+| `PORT` | Puerto en el que se inicia el servidor. |
+| `NODE_ENV` | Entorno de ejecución de la aplicación. |
+| `MONGODB_URI` | Cadena de conexión a MongoDB Atlas. |
+| `SESSION_SECRET` | Clave secreta utilizada para firmar las sesiones. |
+
+Ejemplo del archivo `.env.example`:
 
 ```env
 PORT=3000
 NODE_ENV=development
-MONGODB_URI=mongodb+srv://USUARIO:CLAVE@HOST/reservas_salas_u14?retryWrites=true&w=majority
+
+MONGODB_URI=mongodb+srv://USUARIO:CLAVE@HOST/reservas_salas_u15?retryWrites=true&w=majority
 SESSION_SECRET=
 ```
 
-Reemplazar `USUARIO`, `CLAVE` y `HOST` por los datos de conexión correspondientes. La URI debe apuntar a la base de datos `reservas_salas_u14`.
+**Descripción de las variables:**
 
-Generar un secreto aleatorio para las sesiones mediante:
+- `PORT`: utiliza el puerto `3000` para el entorno local.
+- `NODE_ENV`: se establece en `development` durante el desarrollo. En producción se utiliza `production`.
+- `MONGODB_URI`: contiene la dirección de conexión a MongoDB Atlas. El ejemplo utiliza marcadores que deben reemplazarse por los datos correspondientes al entorno de cada usuario.
+- `SESSION_SECRET`: debe contener un valor de al menos 32 caracteres. Se utiliza para proteger la firma de las cookies de sesión. Debe generarse aleatoriamente y mantenerse privado. No debe compartirse ni incorporarse al repositorio.
 
-```bash
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
+La aplicación valida la configuración antes de iniciar el servidor. Si faltan variables obligatorias o sus valores no cumplen las condiciones establecidas, el inicio se interrumpe.
 
-Copiar el valor generado en `SESSION_SECRET`, únicamente dentro del archivo `.env`.
+El archivo `.gitignore` excluye `.env` y `node_modules/` para evitar incorporar credenciales y dependencias instaladas al repositorio.
 
-El secreto debe mantenerse estable entre reinicios de la aplicación para que las sesiones vigentes puedan seguir siendo reconocidas.
+## 6. Conexión con MongoDB Atlas
 
-**Importante:** el archivo `.env` contiene credenciales y secretos privados. No debe subirse al repositorio ni compartirse en capturas, exportaciones de Postman o documentación.
+La aplicación utiliza MongoDB Atlas como sistema de almacenamiento persistente.
 
-El archivo `.env.example` contiene valores de referencia y no incluye secretos reales.
+La base de datos configurada para este trabajo práctico es:
 
-El archivo `.gitignore` excluye `node_modules/` y `.env`, conservando `.env.example`.
+`reservas_salas_u15`
 
-En el entorno local se utiliza `NODE_ENV=development` y HTTP.
+Se utilizan las siguientes colecciones:
 
-### Comprobar la conexión
+- **usuarios:** almacena las cuentas registradas.
+- **reservas:** almacena las reservas y la referencia al usuario propietario.
+- **sesiones:** almacena las sesiones de los usuarios mediante `connect-mongo`.
 
-Ejecutar:
+La conexión se realiza mediante Mongoose, utilizando la variable `MONGODB_URI`.
+
+Para comprobar que la conexión con la base de datos funciona correctamente, el proyecto incluye el siguiente script:
 
 ```bash
 node --env-file=.env scripts/comprobar-conexion.js
 ```
 
-Si la conexión es correcta, se informa:
+Cuando la conexión se establece correctamente, se informa:
 
 ```text
 Conexión con MongoDB establecida
 ```
 
-## Ejecución
+Este procedimiento permite verificar el acceso a la base de datos sin necesidad de iniciar toda la aplicación.
 
-Iniciar la aplicación cargando las variables del archivo `.env`:
+## 7. Ejecución de la aplicación
+
+Para iniciar el servidor en el entorno local:
 
 ```bash
 npm run start:local
 ```
 
-También se puede ejecutar directamente:
+Este comando ejecuta:
 
 ```bash
 node --env-file=.env src/index.js
 ```
 
-Por defecto, la aplicación queda disponible en:
+Una vez establecida la conexión con MongoDB y completada la inicialización, la aplicación queda disponible en:
+
+`http://localhost:3000`
+
+El servidor informa su disponibilidad mediante el mensaje:
 
 ```text
-http://localhost:3000
+Aplicación disponible en http://localhost:3000
 ```
 
-## Estructura del proyecto
+Para detener el servidor se puede utilizar `Ctrl + C` en la terminal.
+
+El proyecto también incluye el comando `npm start`, que ejecuta `src/index.js` sin cargar explícitamente el archivo `.env`. Por eso, para el desarrollo local se recomienda utilizar `npm run start:local`.
+
+## 8. Estructura de directorios y archivos
+
+El proyecto se organiza separando la configuración, los modelos, los controladores, los servicios, los middleware, las rutas, las vistas y los recursos estáticos.
 
 ```text
-tp-14-salas-sesiones-mongodb/
-│
+tp-15-salas-permisos-mongodb/
 ├── public/
 │   ├── css/
 │   │   └── estilos.css
 │   └── img/
 │       ├── favicon.svg
 │       └── salas-estudio.svg
-│
 ├── scripts/
 │   ├── comprobar-conexion.js
 │   ├── crear-reservas.js
 │   ├── listar-reservas.js
 │   └── validar-reserva.js
-│
 ├── src/
 │   ├── config/
 │   │   ├── base-datos.js
 │   │   ├── entorno.js
 │   │   └── sesion.js
-│   │
 │   ├── controladores/
 │   │   ├── auth.js
 │   │   └── reservas.js
-│   │
 │   ├── middleware/
 │   │   ├── autenticacion.js
 │   │   ├── cambios-reservas.js
+│   │   ├── csrf.js
 │   │   ├── errores.js
+│   │   ├── limite-ingreso.js
 │   │   ├── reservas.js
 │   │   └── solicitudes.js
-│   │
 │   ├── modelos/
 │   │   ├── reserva.js
 │   │   └── usuario.js
-│   │
 │   ├── rutas/
 │   │   ├── auth.js
 │   │   ├── reservas-api.js
 │   │   └── reservas.js
-│   │
 │   ├── servicios/
 │   │   ├── criterios-reservas.js
 │   │   ├── reservas-mongo.js
 │   │   ├── reservas.js
 │   │   └── usuarios.js
-│   │
 │   ├── app.js
 │   └── index.js
-│
 ├── views/
 │   ├── auth/
 │   │   ├── login.ejs
@@ -172,6 +222,7 @@ tp-14-salas-sesiones-mongodb/
 │   │   ├── encabezado.ejs
 │   │   └── pie.ejs
 │   ├── reservas/
+│   │   ├── autor.ejs
 │   │   ├── detalle.ejs
 │   │   ├── editar.ejs
 │   │   ├── eliminar.ejs
@@ -180,7 +231,6 @@ tp-14-salas-sesiones-mongodb/
 │   │   └── nueva.ejs
 │   ├── inicio.ejs
 │   └── no-encontrado.ejs
-│
 ├── .env.example
 ├── .gitignore
 ├── eslint.config.js
@@ -188,707 +238,727 @@ tp-14-salas-sesiones-mongodb/
 ├── package.json
 └── README.md
 ```
+El archivo reservas.js conserva una implementación anterior del servicio de reservas en memoria y no participa en el funcionamiento actual de la aplicación. El servicio activo es reservas-mongo.js, que realiza las operaciones sobre MongoDB.
 
-La aplicación mantiene una separación por responsabilidades:
+**Responsabilidad de los directorios principales:**
 
-- **Configuración:** lectura y validación de variables de entorno, conexión a MongoDB y configuración de sesiones.
-- **Modelos:** esquemas Mongoose para reservas y usuarios.
-- **Servicios:** operaciones de persistencia, consultas, reemplazos, actualizaciones, eliminaciones, registro y autenticación de usuarios.
-- **Controladores:** coordinación entre solicitudes HTTP, servicios y respuestas web o API.
-- **Rutas:** definición de endpoints de reservas y autenticación.
-- **Middleware:** validación de entradas, preparación de datos para las vistas, identificación y medición de solicitudes, protección de rutas y manejo de errores.
-- **Vistas:** formularios de autenticación, navegación, listado, detalle, edición, cambio de estado y confirmación de eliminación.
+- `config/`: configuración del entorno, conexión con MongoDB y sesiones.
+- `controladores/`: coordinación de las operaciones solicitadas por las rutas.
+- `middleware/`: autenticación, protección CSRF, validaciones, limitación de intentos y manejo de errores.
+- `modelos/`: definición de los esquemas de Mongoose para usuarios y reservas.
+- `rutas/`: definición de los endpoints web y de la API REST.
+- `servicios/`: operaciones de acceso a datos, reglas de negocio y validaciones de criterios de consulta.
+- `views/`: plantillas EJS de la interfaz.
+- `public/`: hojas de estilo e imágenes.
+- `scripts/`: utilidades para comprobar la conexión y consultar datos.
 
-Se conserva `reservas.js`, el servicio en memoria de versiones anteriores, como parte de la evolución del proyecto. La aplicación actual utiliza `reservas-mongo.js` para trabajar con MongoDB.
+Los archivos `src/index.js` y `src/app.js` cumplen funciones diferentes: el primero prepara la conexión e inicia el servidor; el segundo configura la aplicación Express y sus componentes.
 
-## Persistencia y modelos
+## 9. Modelos de datos
 
-La aplicación utiliza MongoDB Atlas con:
+La aplicación utiliza dos modelos principales: `Usuario` y `Reserva`.
 
-- Base de datos: `reservas_salas_u14`.
-- Colección `reservas`: documentos correspondientes a las reservas.
-- Colección `usuarios`: cuentas registradas.
-- Colección `sesiones`: sesiones persistidas mediante `connect-mongo`.
+### 9.1. Modelo Usuario
 
-### Modelo de reserva
+El modelo se encuentra en `src/modelos/usuario.js` y representa las cuentas registradas en la aplicación.
 
-Cada documento contiene los siguientes campos:
+Sus campos principales son:
 
-| Campo | Tipo | Regla |
-|---|---|---|
-| `id` | ObjectId representado como texto | Identificador generado por MongoDB |
-| `estudiante` | String | Obligatorio |
-| `email` | String | Obligatorio; debe contener `@` |
-| `sala` | String | `Sala Norte`, `Sala Sur` o `Sala Multimedia` |
-| `fecha` | String | Obligatoria |
-| `turno` | String | `Mañana`, `Tarde` o `Noche` |
-| `personas` | Number | Número entero entre 1 y 6 |
-| `estado` | String | `pendiente` o `confirmada`; valor predeterminado `pendiente` |
-
-El identificador se genera automáticamente mediante MongoDB y no se modifica desde los formularios.
-
-Al crear una reserva desde la web o la API, el estado se establece inicialmente en `pendiente`.
-
-### Modelo de usuario
-
-El modelo `Usuario` contiene:
-
-| Campo | Tipo | Regla |
-|---|---|---|
-| `email` | String | Obligatorio y único |
-| `claveHash` | String | Obligatorio y oculto en consultas normales |
-
-La contraseña no se almacena directamente. El servicio utiliza bcrypt para generar un hash antes de guardar el usuario.
-
-El campo `claveHash` tiene configurada la opción `select: false`, por lo que no se incluye en las consultas normales.
-
-El índice único de `email` se inicializa mediante `Usuario.init()` antes de que la aplicación comience a escuchar solicitudes.
-
-### Registro de usuarios
-
-El registro está disponible desde la web y desde la API.
-
-El servicio compartido `usuarios.js`:
-
-- Comprueba que email y contraseña sean textos.
-- Elimina espacios externos y convierte el email a minúsculas.
-- Comprueba el formato y la longitud del email.
-- Exige una contraseña de al menos 12 caracteres.
-- Comprueba que la contraseña no supere el límite de 72 bytes de bcrypt.
-- Genera el hash utilizando bcrypt con un costo de 12.
-- Guarda el usuario en MongoDB.
-- Devuelve únicamente el identificador y el email.
-
-Las respuestas del registro son:
-
-| Situación | Código HTTP |
+| Campo | Características |
 |---|---|
-| Registro correcto | 201 Created |
-| Datos inválidos | 400 Bad Request |
-| Email duplicado | 409 Conflict |
+| `email` | Obligatorio y único. |
+| `claveHash` | Obligatorio. Almacena el hash de la contraseña, no la contraseña original. |
 
-El registro no inicia sesión automáticamente. Una vez creada la cuenta, el usuario debe ingresar mediante el formulario de login o el endpoint correspondiente.
+La dirección de correo electrónico se normaliza antes de almacenarse, eliminando espacios externos y convirtiéndola a minúsculas.
 
-La contraseña no vuelve a mostrarse en la confirmación del registro.
+Las contraseñas se procesan mediante `bcryptjs`. Para su almacenamiento se genera un hash con factor de costo 12.
 
-### Autenticación
+El campo `claveHash` está configurado para no incluirse en las consultas habituales, salvo que se solicite expresamente para verificar las credenciales.
 
-El servicio `usuarios.js` también contiene la función `autenticar`.
+La información pública del usuario se limita a su identificador y correo electrónico. El hash de la contraseña no se devuelve en las respuestas de la API ni se muestra en las vistas.
 
-Para comprobar las credenciales:
+### 9.2. Modelo Reserva
 
-1. Busca el usuario mediante el email normalizado.
-2. Solicita explícitamente el campo `claveHash`.
-3. Utiliza `bcrypt.compare()` para comparar la contraseña ingresada con el hash almacenado.
-4. Devuelve únicamente el usuario público si las credenciales coinciden.
+El modelo se encuentra en `src/modelos/reserva.js` y representa las reservas de salas de estudio.
 
-Los errores se diferencian de la siguiente manera:
+Sus campos son:
 
-- Formato inválido: HTTP 400.
-- Credenciales incorrectas: HTTP 401, con un mensaje genérico.
-
-No se genera un hash nuevo para comparar contraseñas. La comprobación se realiza contra el hash que ya está almacenado.
-
-## Autenticación y sesiones
-
-### Configuración de sesiones
-
-La configuración se encuentra en `src/config/sesion.js`.
-
-Se utiliza:
-
-- `express-session` para administrar las sesiones.
-- `connect-mongo` para persistirlas en MongoDB.
-- El cliente de MongoDB ya conectado mediante Mongoose.
-- La colección `sesiones`.
-- El nombre de cookie `reservas.sid`.
-
-No se utiliza `MemoryStore` ni se abre una segunda conexión a MongoDB.
-
-La cookie se configura con las siguientes opciones:
-
-| Opción | Valor |
+| Campo | Características |
 |---|---|
-| Nombre | `reservas.sid` |
-| `httpOnly` | `true` |
-| `sameSite` | `lax` |
-| `secure` | Según el entorno |
-| Duración | 1 hora |
-| `path` | `/` |
+| `propietario` | Referencia obligatoria al usuario creador (`ObjectId`, referencia a `Usuario` e inmutable). |
+| `estudiante` | Nombre del estudiante. |
+| `email` | Correo electrónico de contacto. |
+| `sala` | Sala seleccionada. |
+| `fecha` | Fecha de la reserva, almacenada como texto. |
+| `turno` | Turno seleccionado. |
+| `personas` | Cantidad de personas, entero entre 1 y 6. |
+| `estado` | Estado de la reserva: `pendiente` o `confirmada`. |
 
-En desarrollo local, con `NODE_ENV=development`, se utiliza HTTP y la cookie no requiere `Secure`.
+Las salas permitidas son:
 
-El secreto de sesión se obtiene de `SESSION_SECRET` y se valida antes de crear el middleware.
+- Sala Norte.
+- Sala Sur.
+- Sala Multimedia.
 
-### Inicio de sesión
+Los turnos permitidos son:
 
-El inicio de sesión se realiza mediante `POST /auth/login` desde la web o `POST /api/auth/login` desde la API.
+- Mañana.
+- Tarde.
+- Noche.
+
+El estado inicial de una reserva es pendiente. Las operaciones de reemplazo completo que admiten el campo estado pueden establecer otro valor válido: pendiente o confirmada.
+
+El campo `propietario` es obligatorio e inmutable. Se asigna desde la sesión del usuario autenticado al crear la reserva; no se acepta que el cliente determine libremente quién es su propietario.
+
+Esta relación permite identificar qué cuenta creó cada reserva y aplicar las reglas de autorización antes de modificarla o eliminarla.
+
+## 10. Relación entre usuarios y reservas
+
+La relación entre ambos modelos se establece mediante el campo `propietario` de cada reserva, que almacena el identificador del usuario creador.
+
+De esta manera, una cuenta puede tener varias reservas asociadas y cada reserva pertenece a una única cuenta.
+
+Al crear una reserva, el servicio obtiene el identificador del usuario desde la sesión autenticada y lo utiliza para completar el campo `propietario`.
+
+Para consultar los datos de la cuenta creadora se utiliza `populate()` de Mongoose, seleccionando únicamente el correo electrónico del usuario.
+
+La consulta de autor está restringida al propietario de la reserva. Otros usuarios pueden consultar los datos públicos de la reserva, pero no acceder a la información de la cuenta creadora.
+
+La aplicación no permite transferir la propiedad de una reserva mediante una modificación enviada desde el cliente.
+
+## 11. Autenticación de usuarios
+
+La aplicación incorpora un sistema de registro, inicio y cierre de sesión para identificar a los usuarios que realizan operaciones sobre las reservas.
+
+La autenticación se implementa mediante sesiones administradas con `express-session` y almacenadas en MongoDB a través de `connect-mongo`.
+
+### 11.1. Registro de usuarios
+
+Los usuarios pueden crear una cuenta desde el formulario de registro o mediante la API.
+
+Durante el registro se valida y normaliza el correo electrónico, y se comprueba que la contraseña cumpla las condiciones establecidas:
+
+- El correo electrónico es obligatorio y debe tener un formato válido.
+- La contraseña debe tener al menos 12 caracteres.
+- Se controla que la contraseña no supere el límite de 72 bytes admitido por bcrypt.
+- El correo electrónico debe ser único.
+
+Las contraseñas no se almacenan directamente. Se utiliza `bcryptjs` para generar un hash con factor de costo 12.
+
+Si el registro se realiza correctamente, se informa que la cuenta fue creada. El registro no inicia automáticamente una sesión.
+
+### 11.2. Inicio de sesión
+
+Para iniciar sesión, el usuario proporciona su correo electrónico y contraseña.
+
+El servicio de usuarios busca la cuenta correspondiente y compara la contraseña recibida con el hash almacenado mediante bcrypt.
 
 Cuando las credenciales son correctas:
 
-1. Se comprueba el email y la contraseña.
-2. Se regenera la sesión mediante `req.session.regenerate()`.
-3. Se guarda el usuario público en `req.session.usuario`.
-4. Se espera a que la sesión se guarde mediante `req.session.save()`.
-5. Se responde únicamente después de completar el guardado.
+1. Se regenera la sesión para evitar reutilizar el identificador anterior.
+2. Se almacena en la sesión la información pública del usuario autenticado.
+3. Se genera un nuevo token CSRF.
+4. Se guarda la sesión en MongoDB.
+5. Se responde según el tipo de solicitud: redirección en la interfaz web o respuesta JSON en la API.
 
-La respuesta web redirige a `/reservas` mediante HTTP 303.
+Las credenciales incorrectas producen una respuesta de autenticación no autorizada.
 
-La API responde HTTP 200 con el usuario público.
+### 11.3. Persistencia de las sesiones
 
-### Recuperar y mostrar al usuario
+Las sesiones se almacenan en la colección `sesiones` de MongoDB mediante `connect-mongo`.
 
-El middleware `compartirUsuario` permite acceder al usuario de la sesión desde las vistas mediante `res.locals.usuario`.
+La cookie de sesión se identifica con el nombre `reservas.sid` y tiene las siguientes características:
 
-En el encabezado:
+- `httpOnly`: impide que JavaScript del navegador acceda directamente a la cookie.
+- `sameSite: "lax"`: establece una política de envío de cookies entre sitios.
+- `secure`: se activa en producción para exigir HTTPS.
+- `path: "/"`: permite utilizar la cookie en las distintas rutas de la aplicación.
+- `maxAge`: una hora.
 
-- Sin sesión, aparecen los enlaces para iniciar sesión y crear una cuenta.
-- Con sesión, se muestra el email del usuario y las acciones disponibles, incluido el cierre de sesión.
+El almacenamiento en MongoDB permite conservar la sesión del lado del servidor aunque se reinicie el proceso de Node.js, mientras la sesión siga vigente.
 
-También se establece `Cache-Control: no-store` para evitar que las respuestas personalizadas por sesión queden almacenadas en caché.
+### 11.4. Cierre de sesión
 
-El endpoint `GET /api/auth/sesion` permite consultar el estado de autenticación:
+Al cerrar sesión se destruye la sesión almacenada y se limpia la cookie `reservas.sid`.
 
-- HTTP 200 cuando existe una sesión, con el usuario público.
-- HTTP 401 cuando no hay una sesión iniciada.
+La interfaz web redirige al formulario de inicio de sesión. La API responde con estado `204 No Content`.
 
-Las sesiones se conservan en MongoDB, por lo que una sesión vigente puede seguir funcionando después de reiniciar Node, siempre que se mantengan la misma base de datos y el mismo secreto.
+### 11.5. Protección de rutas autenticadas
 
-El navegador y Postman mantienen sus propias cookies. Por eso, iniciar sesión en uno no inicia sesión automáticamente en el otro.
+El middleware `exigirSesion`, ubicado en `src/middleware/autenticacion.js`, controla el acceso a las operaciones que requieren un usuario autenticado.
 
-### Cierre de sesión
+Su comportamiento depende del tipo de solicitud:
 
-El cierre de sesión se realiza mediante solicitudes POST:
+- En la interfaz web, si no existe una sesión válida, redirige al usuario al inicio de sesión mediante una respuesta `303`.
+- En la API, responde con estado `401 Unauthorized` y un mensaje JSON.
 
-- Web: `POST /auth/salir`.
-- API: `POST /api/auth/salir`.
+Este middleware comprueba que exista una sesión autenticada. La verificación de que el usuario sea propietario de una reserva se realiza posteriormente en el servicio correspondiente.
 
-La aplicación destruye la sesión del servidor mediante `req.session.destroy()` y elimina la cookie `reservas.sid` mediante `res.clearCookie()`.
+## 12. Propiedad de las reservas y control de permisos
 
-Las respuestas son:
+Una de las principales incorporaciones de este trabajo práctico es el control de propiedad de las reservas.
 
-- Web: redirección HTTP 303 a `/auth/login`.
-- API: HTTP 204 No Content, sin cuerpo.
+Cada reserva tiene un campo `propietario`, que contiene una referencia al identificador del usuario que la creó.
 
-La cuenta del usuario permanece almacenada en MongoDB y puede volver a utilizarse para iniciar sesión.
+Esta relación permite establecer que cada cuenta puede consultar las reservas públicas, pero solamente puede modificar, cambiar el estado o eliminar aquellas que le pertenecen.
 
-El cierre de sesión invalida la sesión correspondiente al navegador o cliente que ejecutó la operación. No elimina la cuenta ni cierra automáticamente todas las demás sesiones del usuario.
+### 12.1. Asignación del propietario
 
-## Protección de las operaciones
+Al crear una reserva, el sistema obtiene el identificador del usuario desde la sesión autenticada.
 
-La protección se implementa mediante el middleware `exigirSesion`, ubicado en `src/middleware/autenticacion.js`.
+El campo `propietario` no se recibe como dato confiable del formulario ni del cuerpo de una solicitud API. Se asigna desde el servidor.
 
-El middleware comprueba si existe un usuario asociado a la sesión.
+De esta manera, un usuario no puede crear una reserva indicando el identificador de otra cuenta para apropiarse de ella.
 
-Si existe, permite continuar con la solicitud.
+Además, el campo está definido como obligatorio e inmutable en el esquema de Mongoose.
 
-Si no existe:
+### 12.2. Comprobación de propiedad
 
-- Las solicitudes de la API reciben HTTP 401 con un mensaje JSON.
-- Las solicitudes web reciben una redirección HTTP 303 a `/auth/login`.
+El servicio `src/servicios/reservas-mongo.js` incorpora la comprobación de propiedad antes de realizar operaciones protegidas.
 
-La protección se aplica antes de las validaciones y de los controladores de las operaciones de escritura.
+La verificación contempla las siguientes situaciones:
 
-### Operaciones web protegidas
+| Situación | Respuesta |
+|---|---:|
+| No existe una sesión autenticada | `401 Unauthorized` |
+| El identificador de reserva no tiene un formato válido | `400 Bad Request` |
+| La reserva no existe | `404 Not Found` |
+| La reserva pertenece a otro usuario | `403 Forbidden` |
+| La reserva pertenece al usuario autenticado | Se permite continuar con la operación, si los datos son válidos. |
 
-Se requiere iniciar sesión para:
+Cuando la operación se rechaza por falta de permisos, se utiliza el mensaje:
 
-- Mostrar el formulario de creación.
-- Crear una reserva.
-- Mostrar el formulario de edición.
-- Guardar una edición.
-- Mostrar el formulario de cambio de estado.
-- Guardar un cambio de estado.
-- Mostrar la confirmación de eliminación.
-- Confirmar una eliminación.
+`Solo la cuenta creadora puede realizar esta acción.`
 
-La eliminación conserva su confirmación explícita.
+### 12.3. Operaciones permitidas al propietario
 
-### Operaciones API protegidas
+El propietario puede realizar las siguientes operaciones:
 
-Se requiere iniciar sesión para:
+- Consultar el detalle de su reserva.
+- Modificar los datos completos mediante PUT.
+- Actualizar la cantidad de personas o el estado mediante PATCH.
+- Eliminar la reserva mediante DELETE.
+- Consultar los datos de su cuenta creadora.
 
-| Método | Ruta | Operación |
-|---|---|---|
-| POST | `/api/reservas` | Crear una reserva |
-| PUT | `/api/reservas/:id` | Reemplazar una reserva |
-| PATCH | `/api/reservas/:id` | Actualizar campos permitidos |
-| DELETE | `/api/reservas/:id` | Eliminar una reserva |
+Las mismas reglas se aplican tanto a las operaciones realizadas desde la interfaz web como a las solicitudes de la API.
 
-La protección se ejecuta antes de los validadores y controladores.
+### 12.4. Protección de las operaciones de escritura
 
-No se reenvía automáticamente un formulario POST pendiente después de iniciar sesión. El usuario debe volver a enviar la operación.
+Las operaciones de modificación y eliminación utilizan filtros que incluyen el identificador de la reserva y el identificador de su propietario.
 
-### Consultas públicas
+Esto evita que una solicitud pueda modificar o eliminar una reserva perteneciente a otra cuenta, incluso si se conoce su identificador.
 
-Las consultas continúan disponibles sin iniciar sesión:
+La aplicación no confía únicamente en ocultar botones o enlaces de la interfaz: la autorización se comprueba también en el servidor.
 
-- Listado de reservas.
+### 12.5. Diferencia entre PUT y PATCH
+
+El proyecto mantiene dos modalidades de actualización:
+
+- **PUT:** reemplaza los datos de la reserva mediante una representación completa. Se validan los campos requeridos y sus valores.
+- **PATCH:** permite actualizar parcialmente la reserva, pero únicamente admite los campos `personas` y `estado`.
+
+En ambos casos se verifica la propiedad antes de efectuar la modificación.
+
+La propiedad no puede cambiarse mediante ninguna de estas operaciones.
+
+## 13. Consulta de la cuenta creadora
+
+La aplicación incorpora una consulta específica para obtener información sobre el usuario que creó una reserva.
+
+Se implementa mediante `populate()` de Mongoose, seleccionando únicamente el correo electrónico del propietario.
+
+La información devuelta incluye el identificador de la reserva y el correo electrónico de la cuenta creadora. No se expone el hash de la contraseña ni otros datos privados de autenticación.
+
+Esta consulta está restringida al propietario de la reserva:
+
+- El propietario autenticado puede consultar los datos de su cuenta.
+- Otro usuario autenticado recibe `403 Forbidden`.
+- Una solicitud sin sesión recibe `401 Unauthorized`.
+
+La restricción se aplica tanto en la interfaz web como en la API.
+
+## 14. Protección CSRF
+
+La aplicación incorpora protección contra ataques de falsificación de solicitudes entre sitios (CSRF, *Cross-Site Request Forgery*).
+
+El objetivo es comprobar que las operaciones que modifican información hayan sido enviadas utilizando un token válido asociado a la sesión correspondiente.
+
+La implementación se encuentra en `src/middleware/csrf.js`.
+
+### 14.1. Generación del token
+
+El token se genera mediante `randomBytes(32)` y se representa como una cadena hexadecimal de 64 caracteres.
+
+Se almacena en la sesión del usuario y se utiliza para validar las solicitudes que modifican información.
+
+El token se renueva al iniciar sesión, junto con la regeneración de la sesión.
+
+### 14.2. Formularios de la interfaz web
+
+Los formularios que realizan operaciones de escritura incluyen un campo oculto:
+
+```html
+<input type="hidden" name="_csrf" value="...">
+```
+
+El middleware obtiene el valor enviado en `_csrf` y lo compara con el token almacenado en la sesión.
+
+Si el token falta o no es válido, la solicitud se rechaza con estado `403 Forbidden`.
+
+### 14.3. Solicitudes de la API
+
+En las solicitudes de escritura de la API, el token se envía mediante la cabecera:
+
+```http
+X-CSRF-Token: TOKEN
+```
+
+Para obtener un token se utiliza el endpoint:
+
+```http
+GET /api/auth/csrf
+```
+
+La respuesta proporciona el token asociado a la sesión y permite preparar las solicitudes posteriores.
+
+### 14.4. Comparación segura y métodos excluidos
+
+La comparación de los tokens se realiza mediante `timingSafeEqual`, evitando utilizar una comparación convencional de cadenas.
+
+Los métodos `GET`, `HEAD` y `OPTIONS` están excluidos de la verificación, ya que no deben utilizarse para modificar información.
+
+El middleware valida los tokens antes de permitir que las rutas de escritura procesen la solicitud.
+
+### 14.5. Respuestas ante errores CSRF
+
+Cuando la verificación falla:
+
+- La API responde con estado `403 Forbidden` y un mensaje JSON.
+- La interfaz web muestra una respuesta de error mediante la vista correspondiente.
+
+El mensaje utilizado es:
+
+`La verificación del formulario venció o no es válida. Volvé a abrirlo.`
+
+Además, el middleware elimina el campo `_csrf` del cuerpo de la solicitud web una vez procesada la validación.
+
+Esta protección se aplica a las operaciones de escritura tanto de la interfaz web como de la API.
+
+## 15. Limitación de intentos de inicio de sesión
+
+La aplicación utiliza `express-rate-limit` para limitar los intentos fallidos de autenticación y reducir la posibilidad de ataques de fuerza bruta sobre los formularios de inicio de sesión.
+
+La configuración se encuentra en `src/middleware/limite-ingreso.js`.
+
+Se establece el siguiente límite:
+
+- Ventana de tiempo: 15 minutos.
+- Máximo: 5 intentos fallidos.
+- Los intentos exitosos no se contabilizan como fallidos.
+- Se utiliza `standardHeaders: "draft-8"` para informar los límites mediante cabeceras HTTP.
+- Se desactivan las cabeceras heredadas mediante `legacyHeaders: false`.
+
+El mismo limitador se utiliza en las rutas de inicio de sesión de la interfaz web y de la API.
+
+Cuando se supera el límite, la aplicación responde con estado `429 Too Many Requests`.
+
+La respuesta se adapta al tipo de solicitud:
+
+- En la interfaz web se muestra un mensaje informando que se deben esperar 15 minutos antes de volver a intentar.
+- En la API se devuelve una respuesta JSON con el error correspondiente.
+
+El control se aplica a los intentos fallidos, ya que las autenticaciones exitosas se excluyen del contador.
+
+## 16. Cabeceras de seguridad con Helmet
+
+El proyecto utiliza Helmet para configurar cabeceras HTTP que contribuyen a mejorar la seguridad de la aplicación.
+
+La configuración se encuentra en `src/app.js`.
+
+Entre las protecciones configuradas se incluyen:
+
+- **Content-Security-Policy (CSP):** establece las fuentes de contenido permitidas para reducir riesgos asociados a la ejecución de contenido no autorizado.
+- **X-Content-Type-Options:** evita que el navegador intente interpretar los recursos con un tipo de contenido diferente del declarado.
+- **Cross-Origin-Opener-Policy:** establece restricciones sobre la relación entre el contexto de navegación y otros documentos de distinto origen.
+- **Strict-Transport-Security (HSTS):** se configura para el entorno de producción, indicando al navegador que utilice HTTPS.
+
+La política HSTS no se activa durante el desarrollo local, ya que el servidor se utiliza mediante HTTP.
+
+La configuración de Helmet se integra con las vistas EJS y los recursos estáticos de la aplicación, manteniendo el funcionamiento de los formularios, las hojas de estilo y las imágenes.
+
+## 17. Funcionalidades de la interfaz web
+
+La aplicación ofrece una interfaz web desarrollada con EJS que permite gestionar las reservas y las cuentas de usuario.
+
+### 17.1. Página de inicio
+
+La página principal presenta la aplicación y proporciona acceso al listado de reservas y a las funcionalidades disponibles.
+
+### 17.2. Registro e inicio de sesión
+
+Los usuarios pueden crear una cuenta e iniciar sesión mediante formularios protegidos con tokens CSRF.
+
+Una vez autenticados, la interfaz muestra el correo electrónico de la cuenta y habilita las opciones correspondientes a usuarios registrados.
+
+### 17.3. Listado y consulta de reservas
+
+El listado de reservas es público y permite consultar los registros almacenados.
+
+Incluye filtros y opciones de ordenamiento y paginación:
+
 - Búsqueda por estudiante.
 - Filtro por sala.
-- Ordenamiento.
-- Paginación.
-- Consulta del detalle de una reserva.
-- Consultas de la API.
+- Orden por estudiante.
+- Orden por cantidad de personas ascendente o descendente.
+- Selección del límite de resultados por página.
+- Navegación entre páginas.
 
-Ocultar los enlaces de las acciones en las vistas mejora la navegación, pero no reemplaza la protección del middleware.
+También se puede acceder al detalle individual de cada reserva.
 
-En esta unidad cualquier usuario autenticado puede realizar las operaciones permitidas sobre las reservas. No se implementan permisos por propietario ni roles, ya que corresponden a una unidad posterior.
+### 17.4. Creación de reservas
 
-## Funcionalidades web de reservas
+Los usuarios autenticados pueden acceder al formulario de alta.
 
-La interfaz mantiene las funcionalidades del TP13.
+El formulario solicita los datos del estudiante, correo electrónico, sala, fecha, turno y cantidad de personas.
 
-### Consultar reservas
+El propietario no se selecciona desde la interfaz: el servidor lo asigna automáticamente a partir de la sesión autenticada.
 
-La ruta:
+### 17.5. Edición de reservas
 
-```text
-GET /reservas
-```
+El propietario puede acceder al formulario de edición y reemplazar los datos de su reserva.
 
-permite consultar las reservas almacenadas en MongoDB.
+La operación utiliza PUT y requiere enviar la información completa de la reserva, junto con un token CSRF válido.
 
-El listado incorpora:
+### 17.6. Actualización del estado
 
-- **Búsqueda por estudiante:** permite buscar coincidencias parciales en el nombre.
-- **Filtro por sala:** permite seleccionar una sala específica.
-- **Ordenamiento:** permite ordenar por nombre del estudiante o por cantidad de personas.
-- **Paginación:** permite establecer la cantidad de resultados por página y navegar entre páginas.
+El propietario puede cambiar el estado de una reserva entre:
 
-Los criterios se envían mediante parámetros de consulta GET.
+- `pendiente`
+- `confirmada`
 
-Ejemplo:
+Esta operación se realiza mediante PATCH y permite actualizar únicamente el estado.
 
-```text
-/reservas?q=Ana&sala=Sala%20Norte&orden=personas-asc&limite=2&pagina=1
-```
+### 17.7. Eliminación de reservas
 
-El formulario conserva los criterios seleccionados al navegar entre páginas. También permite limpiar los filtros y volver al listado general.
+La eliminación requiere una confirmación explícita mediante el formulario correspondiente.
 
-Cuando no existen coincidencias, se muestra un mensaje informativo.
+La solicitud incluye el token CSRF y el valor de confirmación `confirmar=si`.
 
-### Criterios de búsqueda
+El servidor verifica la sesión y la propiedad antes de eliminar el registro.
 
-| Parámetro | Descripción | Valor predeterminado |
-|---|---|---|
-| `q` | Texto para buscar en el nombre del estudiante | Vacío |
-| `sala` | Nombre exacto de la sala | Vacío |
-| `orden` | Criterio de ordenamiento | `estudiante` |
-| `pagina` | Número de página | `1` |
-| `limite` | Cantidad de resultados por página | `2` |
+### 17.8. Acciones según el propietario
 
-Los criterios admitidos para `orden` son:
+La vista de detalle muestra las opciones de edición, cambio de estado, eliminación y consulta de autor únicamente cuando el usuario autenticado coincide con el propietario de la reserva.
 
-| Valor | Comportamiento |
+Esta restricción visual mejora la experiencia de uso, pero no reemplaza la comprobación de permisos realizada en el servidor.
+
+### 17.9. Vistas y componentes
+
+Las plantillas se encuentran organizadas en `views/`:
+
+- `views/auth/`: registro, inicio de sesión y confirmación de cuenta creada.
+- `views/layouts/`: estructura general de las páginas.
+- `views/partials/`: encabezado y pie de página compartidos.
+- `views/reservas/`: listado, detalle, alta, edición, estado, eliminación y consulta del autor.
+- `views/inicio.ejs`: página principal.
+- `views/no-encontrado.ejs`: presentación de errores y solicitudes no completadas.
+
+Los estilos se centralizan en `public/css/estilos.css`.
+
+## 18. API REST
+
+La aplicación incorpora una API REST que permite consultar y gestionar reservas mediante solicitudes HTTP.
+
+Las rutas se organizan en:
+
+- `src/rutas/auth.js`: registro, inicio, cierre de sesión y consulta de sesión.
+- `src/rutas/reservas-api.js`: consulta y operaciones sobre reservas.
+
+La API utiliza respuestas JSON y comparte los modelos, servicios, validaciones y reglas de autorización de la interfaz web.
+
+### 18.1. Rutas de autenticación
+
+| Método | Endpoint | Acceso | Función |
+|---|---|---|---|
+| GET | `/api/auth/csrf` | Público | Obtiene un token CSRF asociado a la sesión. |
+| GET | `/api/auth/sesion` | Según sesión | Consulta la sesión actual. |
+| POST | `/api/auth/registro` | Público | Registra una nueva cuenta. |
+| POST | `/api/auth/login` | Público | Inicia sesión. |
+| POST | `/api/auth/salir` | Según sesión | Cierra la sesión actual. |
+
+Las rutas de inicio de sesión están protegidas por el limitador de intentos.
+
+Las operaciones POST requieren un token CSRF válido.
+
+### 18.2. Rutas de reservas
+
+| Método | Endpoint | Acceso | Función |
+|---|---|---|---|
+| GET | `/api/reservas` | Público | Lista las reservas. |
+| GET | `/api/reservas/consulta` | Público | Consulta reservas aplicando criterios de búsqueda. |
+| GET | `/api/reservas/:id` | Público | Obtiene el detalle de una reserva. |
+| GET | `/api/reservas/:id/autor` | Sesión y propietario | Consulta la cuenta creadora. |
+| POST | `/api/reservas` | Sesión y CSRF | Crea una reserva. |
+| PUT | `/api/reservas/:id` | Sesión, CSRF y propietario | Reemplaza una reserva completa. |
+| PATCH | `/api/reservas/:id` | Sesión, CSRF y propietario | Actualiza parcialmente los campos permitidos. |
+| DELETE | `/api/reservas/:id` | Sesión, CSRF y propietario | Elimina una reserva. |
+
+Las operaciones de escritura requieren sesión y token CSRF válido.
+
+Además, el servicio comprueba la propiedad de la reserva antes de permitir las modificaciones o eliminaciones.
+
+### 18.3. Criterios de consulta
+
+La ruta `/api/reservas/consulta` admite los siguientes parámetros:
+
+| Parámetro | Función |
 |---|---|
-| `estudiante` | Orden alfabético por estudiante, ascendente |
-| `personas-asc` | Cantidad de personas, de menor a mayor |
-| `personas-desc` | Cantidad de personas, de mayor a menor |
+| `q` | Busca por nombre del estudiante. |
+| `sala` | Filtra por sala. |
+| `orden` | Define el criterio de ordenamiento. |
+| `pagina` | Indica la página solicitada. |
+| `limite` | Define la cantidad máxima de resultados por página. |
 
-El límite admite valores enteros entre 1 y 20. La página admite valores enteros entre 1 y 1000.
+Los criterios admitidos se validan en `src/servicios/criterios-reservas.js`.
 
-La búsqueda textual no distingue entre mayúsculas y minúsculas y trata el texto ingresado de forma literal, sin interpretar caracteres especiales como expresiones regulares.
+Se establecen límites para los valores recibidos y se rechazan parámetros no permitidos o valores con tipos incorrectos.
 
-### Rutas web de reservas
-
-| Método | Ruta | Descripción | Acceso |
-|---|---|---|---|
-| GET | `/` | Página de inicio | Público |
-| GET | `/estado` | Estado del servicio | Público |
-| GET | `/reservas` | Listado, búsqueda, filtros, ordenamiento y paginación | Público |
-| GET | `/reservas/nueva` | Mostrar formulario de creación | Autenticado |
-| POST | `/reservas` | Crear una reserva | Autenticado |
-| GET | `/reservas/:id` | Mostrar el detalle de una reserva | Público |
-| GET | `/reservas/:id/editar` | Mostrar formulario de edición | Autenticado |
-| POST | `/reservas/:id/editar` | Guardar el reemplazo completo | Autenticado |
-| GET | `/reservas/:id/estado` | Mostrar formulario para modificar el estado | Autenticado |
-| POST | `/reservas/:id/estado` | Actualizar el estado | Autenticado |
-| GET | `/reservas/:id/eliminar` | Mostrar confirmación de eliminación | Autenticado |
-| POST | `/reservas/:id/eliminar` | Confirmar y ejecutar la eliminación | Autenticado |
-
-La edición reemplaza los siete campos de la reserva. El cambio de estado utiliza una operación parcial que modifica únicamente `estado`. La eliminación web requiere confirmación explícita.
-
-## API REST
-
-La API conserva las operaciones desarrolladas en los trabajos prácticos anteriores e incorpora los endpoints de autenticación.
-
-### Endpoints de autenticación
-
-| Método | Ruta | Descripción |
-|---|---|---|
-| POST | `/api/auth/registro` | Registrar una cuenta |
-| POST | `/api/auth/login` | Iniciar sesión |
-| GET | `/api/auth/sesion` | Consultar el estado de sesión |
-| POST | `/api/auth/salir` | Cerrar sesión |
-
-Las operaciones de registro y login utilizan cuerpos JSON.
-
-Ejemplo de registro:
-
-```json
-{
-  "email": "estudiante@example.com",
-  "clave": "Clave-Ficticia-Para-Pruebas"
-}
-```
-
-La API devuelve únicamente el identificador y el email del usuario. No expone la contraseña ni su hash.
-
-### Endpoints de reservas
-
-| Método | Ruta | Descripción | Acceso |
-|---|---|---|---|
-| GET | `/api/reservas` | Consultar reservas mediante los criterios anteriores | Público |
-| GET | `/api/reservas/consulta` | Buscar, filtrar, ordenar y paginar reservas | Público |
-| GET | `/api/reservas/:id` | Obtener una reserva por identificador | Público |
-| POST | `/api/reservas` | Crear una reserva | Autenticado |
-| PUT | `/api/reservas/:id` | Reemplazar completamente una reserva | Autenticado |
-| PATCH | `/api/reservas/:id` | Actualizar parcialmente campos permitidos | Autenticado |
-| DELETE | `/api/reservas/:id` | Eliminar una reserva | Autenticado |
-
-### Consulta de reservas
-
-El endpoint:
-
-```http
-GET /api/reservas/consulta
-```
-
-permite buscar, filtrar, ordenar y paginar reservas mediante los mismos criterios utilizados por el listado web.
-
-Admite los parámetros:
-
-- `q`: búsqueda parcial por nombre del estudiante.
-- `sala`: filtro exacto por sala.
-- `orden`: criterio de ordenamiento.
-- `pagina`: número de página.
-- `limite`: cantidad de resultados por página.
-
-Ejemplo:
-
-```text
-http://localhost:3000/api/reservas/consulta?q=Ana&sala=Sala%20Norte&orden=personas-asc&limite=2&pagina=1
-```
-
-La respuesta exitosa utiliza el siguiente formato:
-
-```json
-{
-  "datos": [],
-  "pagina": 1,
-  "limite": 2,
-  "total": 0,
-  "paginas": 0
-}
-```
-
-Los campos representan:
-
-- `datos`: reservas correspondientes a la página solicitada.
-- `pagina`: número de página consultada.
-- `limite`: cantidad máxima de resultados por página.
-- `total`: cantidad total de reservas que cumplen los criterios.
-- `paginas`: cantidad total de páginas disponibles.
-
-Cuando no existen coincidencias, `datos` es un arreglo vacío y los valores de `total` y `paginas` son cero.
-
-La lectura y validación de criterios se centraliza en `criterios-reservas.js`. El controlador utiliza el método `buscar()` del servicio `reservas-mongo.js`, compartido con la interfaz web.
-
-### Reemplazo completo con PUT
-
-El endpoint:
-
-```http
-PUT /api/reservas/:id
-```
-
-permite reemplazar los siete campos de una reserva:
+Los criterios de ordenamiento admitidos son:
 
 - `estudiante`
-- `email`
-- `sala`
-- `fecha`
-- `turno`
-- `personas`
-- `estado`
+- `personas-asc`
+- `personas-desc`
 
-El identificador se obtiene de la URL y no forma parte del cuerpo editable.
+La paginación utiliza por defecto la página 1 y un límite de 2 resultados, con un máximo de 20 resultados por página.
 
-La operación valida los datos y devuelve la reserva actualizada con HTTP 200.
+### 18.4. Validación de solicitudes de escritura
 
-Si el identificador es inválido, se responde con HTTP 400. Si la reserva no existe, se responde con HTTP 404.
+Las operaciones de creación y modificación utilizan middleware específico para validar los datos recibidos.
 
-### Actualización parcial con PATCH
+- POST valida los campos necesarios para crear una reserva.
+- PUT exige una representación completa y valida todos los campos admitidos.
+- PATCH permite modificar únicamente `personas` y `estado`.
 
-El endpoint:
+Los campos adicionales no permitidos son rechazados según las reglas de cada operación.
 
-```http
-PATCH /api/reservas/:id
+El campo `propietario` no puede establecerse ni modificarse desde las solicitudes del cliente.
+
+### 18.5. Respuestas y códigos HTTP
+
+La API utiliza los códigos de estado HTTP para informar el resultado de cada operación.
+
+| Código | Significado |
+|---|---|
+| `200 OK` | Consulta o modificación realizada correctamente. |
+| `201 Created` | Reserva o cuenta creada correctamente. |
+| `204 No Content` | Operación completada sin contenido de respuesta, como el cierre de sesión o la eliminación. |
+| `400 Bad Request` | Datos inválidos o solicitud incorrecta. |
+| `401 Unauthorized` | Falta una sesión autenticada o las credenciales no son válidas. |
+| `403 Forbidden` | Solicitud rechazada por falta de permisos o por una verificación CSRF inválida. |
+| `404 Not Found` | Recurso inexistente o ruta no encontrada. |
+| `409 Conflict` | Conflicto al registrar una cuenta, por ejemplo, cuando el correo electrónico ya existe. |
+| `429 Too Many Requests` | Se superó el límite de intentos de inicio de sesión. |
+| `500 Internal Server Error` | Error interno no previsto.
+
+## 19. Validaciones y manejo de errores
+
+La aplicación utiliza middleware y servicios específicos para validar los datos recibidos y centralizar el tratamiento de errores.
+
+Las validaciones se aplican tanto a las solicitudes de la interfaz web como a las de la API REST.
+
+### 19.1. Validación de reservas
+
+El middleware `src/middleware/reservas.js` valida los datos necesarios para crear una reserva.
+
+Se comprueban los siguientes campos:
+
+- Nombre del estudiante.
+- Correo electrónico.
+- Sala seleccionada.
+- Fecha.
+- Turno.
+- Cantidad de personas.
+
+La cantidad de personas debe ser un número entero entre 1 y 6.
+
+Las salas y los turnos deben pertenecer a los valores permitidos por la aplicación.
+
+El campo `propietario` no se acepta como dato enviado por el cliente, ya que se obtiene desde la sesión autenticada.
+
+### 19.2. Validación de modificaciones
+
+El middleware `src/middleware/cambios-reservas.js` establece reglas específicas para PUT y PATCH.
+
+- PUT valida la representación completa de la reserva, incluyendo el estado.
+- PATCH admite únicamente los campos `personas` y `estado`.
+- Se rechazan los campos adicionales no permitidos.
+- La cantidad de personas debe ser un entero entre 1 y 6.
+- El estado debe ser `pendiente` o `confirmada`.
+
+Estas validaciones se realizan antes de ejecutar las operaciones correspondientes en MongoDB.
+
+### 19.3. Validación de criterios de consulta
+
+El servicio `src/servicios/criterios-reservas.js` controla los parámetros utilizados para filtrar, ordenar y paginar resultados.
+
+Se validan los parámetros permitidos, sus tipos y sus rangos.
+
+Los criterios admitidos son `q`, `sala`, `orden`, `pagina` y `limite`.
+
+No se aceptan parámetros adicionales ni valores que no cumplan las condiciones establecidas.
+
+### 19.4. Manejo centralizado de errores
+
+El middleware `src/middleware/errores.js` centraliza el tratamiento de errores de la aplicación.
+
+Se contemplan, entre otros:
+
+- Errores de validación de datos.
+- Identificadores con formato incorrecto.
+- Recursos inexistentes.
+- Falta de autenticación.
+- Falta de permisos sobre una reserva.
+- Errores de solicitudes JSON mal formadas.
+- Errores internos no previstos.
+
+La respuesta se adapta al tipo de solicitud:
+
+- En la API se devuelve una respuesta JSON con el código HTTP correspondiente.
+- En la interfaz web se utilizan las vistas para informar el problema y, cuando corresponde, permitir que el usuario vuelva a intentar la operación.
+
+La aplicación evita exponer información interna sensible en los mensajes de error.
+
+## 20. Persistencia de datos
+
+La aplicación utiliza MongoDB Atlas para conservar la información de usuarios y reservas.
+
+A diferencia de un almacenamiento temporal en memoria, los registros permanecen disponibles después de detener y volver a iniciar el servidor.
+
+La persistencia comprende:
+
+- **Usuarios:** cuentas registradas y sus hashes de contraseña.
+- **Reservas:** datos de las reservas y referencias a sus propietarios.
+- **Sesiones:** información de las sesiones almacenada mediante `connect-mongo`.
+
+La aplicación se conecta a MongoDB antes de comenzar a escuchar solicitudes HTTP.
+
+Durante la inicialización también se prepara el modelo de usuarios mediante `Usuario.init()` y se crea el servicio de reservas conectado a MongoDB.
+
+### 20.1. Consulta de reservas almacenadas
+
+El proyecto incluye el script `scripts/listar-reservas.js`, que permite consultar los registros existentes y mostrarlos en una tabla en la terminal.
+
+Se ejecuta mediante:
+
+```bash
+node --env-file=.env scripts/listar-reservas.js
 ```
 
-permite modificar únicamente:
+Este procedimiento permite comprobar los datos almacenados directamente en la base de datos, sin realizar modificaciones sobre ellos.
 
-- `personas`
-- `estado`
+### 20.2. Persistencia de las sesiones
 
-No permite modificar `estudiante`, `email`, `sala` ni `fecha`.
+Las sesiones se almacenan en la colección `sesiones`.
 
-La solicitud debe incluir al menos uno de los campos permitidos. Los campos adicionales, los valores inválidos y los cuerpos vacíos se rechazan con HTTP 400.
+De esta manera, el estado de autenticación no depende exclusivamente de la memoria del proceso de Node.js.
 
-La actualización conserva los campos que no se enviaron.
+Al reiniciar el servidor, una sesión vigente puede recuperarse mediante la cookie correspondiente, siempre que no haya vencido ni haya sido destruida.
 
-### Eliminación mediante DELETE
+## 21. Registro y seguimiento de solicitudes
 
-La API conserva:
+El proyecto incorpora middleware para identificar y registrar las solicitudes HTTP.
 
-```http
-DELETE /api/reservas/:id
-```
+La implementación se encuentra en `src/middleware/solicitudes.js`.
 
-Si la reserva existe, se elimina y se responde con HTTP 204 No Content, sin cuerpo.
+Cada solicitud recibe un identificador propio, con el formato:
 
-Si el identificador es válido pero la reserva no existe, se responde con HTTP 404 y un mensaje JSON.
+`BIB-0001`
 
-## Validaciones y manejo de errores
+También se registra su duración, lo que permite observar información útil para el seguimiento de las operaciones.
 
-La aplicación valida los datos tanto en los formularios web como en la API.
+Se incluyen datos como:
 
-### Reservas
+- Método HTTP.
+- URL solicitada.
+- Código de estado de la respuesta.
+- Duración de la solicitud en milisegundos.
+- Identificador de solicitud.
 
-Reglas generales:
+Además, Morgan registra las solicitudes HTTP. Utiliza el formato `dev` durante el desarrollo y `combined` en producción.
 
-- Los textos obligatorios deben contener información.
-- El email debe incluir `@`.
-- La sala debe pertenecer a las opciones permitidas.
-- El turno debe pertenecer a las opciones permitidas.
-- La fecha es obligatoria.
-- `personas` debe ser un número entero entre 1 y 6.
-- `estado` debe ser `pendiente` o `confirmada`.
-- Los identificadores deben tener formato ObjectId válido.
+Estos mecanismos facilitan el diagnóstico de errores y el seguimiento de las solicitudes realizadas a la aplicación.
 
-### Usuarios
+## 22. Controles de calidad y dependencias
 
-- Email y contraseña deben ser textos.
-- El email se normaliza eliminando espacios externos y convirtiéndolo a minúsculas.
-- El email debe tener formato válido y no superar los 254 caracteres.
-- La contraseña debe tener al menos 12 caracteres.
-- La contraseña no debe superar los 72 bytes admitidos por bcrypt.
-- El email no puede estar registrado previamente.
+El proyecto incluye herramientas para verificar la consistencia del código y controlar sus dependencias.
 
-### Manejo de errores
+### 22.1. Prettier
 
-El manejo centralizado distingue entre solicitudes web y solicitudes de API:
+Se utiliza Prettier para mantener un formato uniforme en los archivos JavaScript de `src` y `scripts`.
 
-- Los errores de formularios web se muestran mediante vistas HTML.
-- Los errores de la API se responden en formato JSON.
-- Los datos inválidos se clasifican con HTTP 400.
-- Las credenciales incorrectas se responden con HTTP 401.
-- Las solicitudes no autenticadas a operaciones protegidas reciben HTTP 401 en la API o HTTP 303 en la web.
-- Los emails duplicados durante el registro reciben HTTP 409.
-- Los recursos inexistentes se responden con HTTP 404.
-- Los errores internos del servidor se clasifican como HTTP 500.
-
-## Explicación del funcionamiento de autenticación y sesiones
-
-Esta sección describe los conceptos comprobados durante el desarrollo del trabajo práctico.
-
-### ¿Qué se guarda en usuarios y en sesiones?
-
-En la colección `usuarios` se guarda el email del usuario y el hash de su contraseña, generado con bcrypt. No se almacena la contraseña original.
-
-En la colección `sesiones` se guarda la información necesaria para mantener las sesiones iniciadas y asociarlas con el usuario autenticado.
-
-De esta manera, los datos de las cuentas y los datos de las sesiones tienen responsabilidades diferentes.
-
-### ¿Por qué no comparamos dos hashes nuevos?
-
-Porque bcrypt utiliza un salt (sal criptográfica) al generar cada hash. Por eso, una misma contraseña puede producir hashes diferentes.
-
-No corresponde generar un hash nuevo y compararlo directamente con el almacenado.
-
-Para comprobar las credenciales se utiliza `bcrypt.compare()`, que verifica la contraseña ingresada contra el hash existente.
-
-### ¿Qué envía la cookie?
-
-La cookie `reservas.sid` permite identificar la sesión correspondiente en el servidor.
-
-El navegador envía esa cookie en las solicitudes posteriores y Express puede recuperar la sesión asociada.
-
-La cookie no contiene la contraseña ni el hash de la contraseña.
-
-### ¿Por qué registrar no inicia sesión?
-
-Porque registrar una cuenta y autenticar a un usuario son operaciones diferentes.
-
-El registro crea el usuario y guarda el hash de su contraseña. Para iniciar sesión es necesario comprobar posteriormente las credenciales, regenerar la sesión y guardar el usuario público en ella.
-
-Por eso, después del registro el usuario debe ingresar mediante el formulario de login.
-
-### ¿Qué se invalida al salir?
-
-Al cerrar sesión se destruye la sesión correspondiente en el servidor y se elimina la cookie del cliente que realizó la operación.
-
-La cuenta permanece guardada en la colección `usuarios`, por lo que puede utilizarse nuevamente para iniciar sesión.
-
-El cierre de sesión no elimina la cuenta ni invalida automáticamente otras sesiones abiertas en distintos clientes.
-
-## Pruebas realizadas
-
-Las verificaciones funcionales se realizaron con la aplicación conectada a MongoDB Atlas, utilizando el navegador y Postman, con cuentas y reservas ficticias.
-
-### Registro y autenticación
-
-| Caso | Resultado esperado | Resultado observado |
-|---|---|---|
-| Registro API con datos válidos | HTTP 201 | HTTP 201 y usuario público |
-| Repetir registro con el mismo email | HTTP 409 | HTTP 409 |
-| Login API con credenciales válidas | HTTP 200 | HTTP 200 y cookie `reservas.sid` |
-| Consultar sesión después del login | HTTP 200 | HTTP 200 con id y email |
-| Consultar sesión sin autenticación | HTTP 401 | HTTP 401 |
-| Login con contraseña incorrecta | HTTP 401 | HTTP 401 con mensaje genérico |
-| Contraseña con longitud insuficiente | HTTP 400 | HTTP 400 |
-| Usuario público | No exponer clave ni hash | Solo se devolvieron id y email |
-
-También se comprobó que el registro desde la web muestra la confirmación correspondiente y no inicia sesión automáticamente.
-
-### Sesiones y cierre de sesión
-
-| Caso | Resultado esperado | Resultado observado |
-|---|---|---|
-| Iniciar sesión desde el navegador | Sesión reconocida y email visible | Correcto |
-| Iniciar sesión desde Postman | Cookie de sesión disponible | Cookie `reservas.sid` |
-| Consultar el estado de sesión | Usuario público | HTTP 200 con id y email |
-| Reiniciar Node manteniendo el mismo secreto y base | Conservar una sesión vigente | La sesión continuó funcionando |
-| Cerrar sesión desde Postman | HTTP 204 sin cuerpo | HTTP 204 |
-| Consultar sesión después del logout | HTTP 401 | HTTP 401 |
-| Cerrar sesión desde el navegador | Redirección al login | HTTP 303 |
-| Volver a iniciar sesión después del logout | Permitir el ingreso | Correcto |
-
-Se comprobó que el navegador y Postman mantienen estados de sesión independientes.
-
-### Protección de escrituras sin sesión
-
-Se enviaron solicitudes sin cookie de sesión para comprobar que las operaciones protegidas no se ejecutaran.
-
-| Interfaz | Operación | Resultado esperado | Resultado observado |
-|---|---|---|---|
-| API | POST de reserva | HTTP 401 | HTTP 401 JSON |
-| API | PUT de reserva | HTTP 401 | HTTP 401 JSON |
-| API | PATCH de reserva | HTTP 401 | HTTP 401 JSON |
-| API | DELETE de reserva | HTTP 401 | HTTP 401 JSON |
-| Web | GET del formulario de creación | HTTP 303 al login | HTTP 303 |
-| Web | GET del formulario de edición | HTTP 303 al login | HTTP 303 |
-| Web | GET del formulario de estado | HTTP 303 al login | HTTP 303 |
-| Web | GET de confirmación de eliminación | HTTP 303 al login | HTTP 303 |
-| Web | POST de creación | HTTP 303 al login | HTTP 303 |
-| Web | POST de edición | HTTP 303 al login | HTTP 303 |
-| Web | POST de cambio de estado | HTTP 303 al login | HTTP 303 |
-| Web | POST de eliminación | HTTP 303 al login | HTTP 303 |
-
-Después de estos intentos se consultaron nuevamente los registros desde la web y la API.
-
-Se comprobó que las operaciones rechazadas no modificaron ni eliminaron los datos.
-
-### Validaciones y recursos inexistentes
-
-| Caso | Resultado esperado | Resultado observado |
-|---|---|---|
-| Crear reserva con cantidad de personas inválida y sesión válida | HTTP 400 | HTTP 400 con mensaje de validación |
-| Eliminar reserva con ID válido pero inexistente y sesión válida | HTTP 404 | HTTP 404 con mensaje de recurso inexistente |
-
-Estas pruebas permitieron comprobar que iniciar sesión no evita las validaciones del negocio ni los controles de existencia de los recursos.
-
-### Operaciones web y API con sesión
-
-Se comprobó el funcionamiento de las operaciones de escritura desde ambas interfaces.
-
-| Caso | Resultado esperado | Resultado observado |
-|---|---|---|
-| Crear reserva desde Postman | HTTP 201 | Reserva creada |
-| Editar esa reserva desde el navegador | Redirección y datos actualizados | HTTP 303 y detalle actualizado |
-| Consultar la reserva desde la API | Mostrar los cambios web | HTTP 200 con los datos actualizados |
-| Cambiar estado desde el navegador | Guardar el nuevo estado | HTTP 303 y detalle actualizado |
-| Consultar el estado desde la API | Mostrar el estado actualizado | HTTP 200 |
-| Eliminar desde la API | HTTP 204 | HTTP 204 |
-| Consultar el identificador eliminado | HTTP 404 | HTTP 404 |
-
-También se verificaron las operaciones de edición, cambio de estado y eliminación desde la interfaz web utilizando una reserva ficticia y su confirmación correspondiente.
-
-### Consultas públicas
-
-Se comprobó que las consultas continúan disponibles sin iniciar sesión:
-
-| Caso | Resultado esperado | Resultado observado |
-|---|---|---|
-| GET `/reservas` sin sesión | HTTP 200 | HTTP 200 |
-| GET `/api/reservas` sin sesión | HTTP 200 | HTTP 200 |
-| GET `/api/reservas/consulta` sin sesión | HTTP 200 | HTTP 200 |
-| Búsqueda por estudiante | Resultados según el criterio | Correcto |
-| Filtro por sala | Resultados de la sala seleccionada | Correcto |
-| Ordenamiento | Resultados ordenados según el criterio | Correcto |
-| Paginación | Resultados y metadatos correspondientes | Correcto |
-| Consulta del detalle sin sesión | HTTP 200 para una reserva existente | Correcto |
-
-Se conservaron las funcionalidades de consulta y paginación desarrolladas en el TP13.
-
-### Controles de calidad
-
-Se ejecutaron los siguientes comandos:
-
-Formatear los archivos:
+El comando para aplicar el formato es:
 
 ```bash
 npm run format
 ```
 
-Comprobar formato y lint:
+Para comprobarlo sin modificar los archivos:
+
+```bash
+npm run format:check
+```
+
+### 22.2. ESLint
+
+Se utiliza ESLint con la configuración recomendada de JavaScript para analizar los archivos de código fuente y detectar problemas estáticos.
+
+El comando es:
+
+```bash
+npm run lint
+```
+
+La configuración se encuentra en `eslint.config.js` y utiliza CommonJS.
+
+### 22.3. Comprobación general
+
+El proyecto reúne las comprobaciones de formato y análisis estático en un único comando:
 
 ```bash
 npm run check
 ```
 
-El script `check` ejecuta:
+Este comando ejecuta:
 
-```bash
-prettier --check src scripts
-eslint src scripts
-```
+1. `npm run format:check`
+2. `npm run lint`
 
-Ambos controles finalizaron correctamente.
+### 22.4. Auditoría de dependencias
 
-También se comprobó la instalación de dependencias mediante:
-
-```bash
-npm install
-```
-
-Y la auditoría de seguridad mediante:
+Se utiliza el comando:
 
 ```bash
 npm audit
 ```
 
-La auditoría informó:
+para consultar las vulnerabilidades conocidas de las dependencias instaladas.
 
-```text
-found 0 vulnerabilities
-```
+Durante el desarrollo se actualizaron `connect-mongo` y `mongodb` para resolver vulnerabilidades detectadas en versiones anteriores.
 
-Se comprobó la conexión con MongoDB y el arranque de la aplicación.
+La versión actualizada de las dependencias fue comprobada mediante la auditoría, que informó cero vulnerabilidades.
 
-## Scripts disponibles
+## 23. Scripts disponibles
 
 | Comando | Función |
 |---|---|
-| `npm start` | Inicia `src/index.js` utilizando las variables disponibles en el entorno |
-| `npm run start:local` | Inicia la aplicación cargando las variables de `.env` |
-| `npm run format` | Formatea los archivos de `src` y `scripts` |
-| `npm run format:check` | Comprueba el formato de `src` y `scripts` |
-| `npm run lint` | Ejecuta ESLint sobre `src` y `scripts` |
-| `npm run check` | Ejecuta la comprobación de formato y lint |
+| `npm start` | Inicia `src/index.js` utilizando las variables disponibles en el entorno. |
+| `npm run start:local` | Inicia la aplicación cargando las variables del archivo `.env`. |
+| `npm run format` | Formatea los archivos de `src` y `scripts`. |
+| `npm run format:check` | Comprueba el formato de los archivos de `src` y `scripts`. |
+| `npm run lint` | Ejecuta ESLint sobre los directorios `src` y `scripts`. |
+| `npm run check` | Ejecuta la comprobación de formato y lint. |
 
-Scripts auxiliares:
+**Scripts auxiliares:**
 
 ```bash
 node --env-file=.env scripts/comprobar-conexion.js
@@ -898,20 +968,33 @@ node --env-file=.env scripts/validar-reserva.js
 ```
 
 - `comprobar-conexion.js`: establece y cierra una conexión con MongoDB para verificar su disponibilidad.
-- `crear-reservas.js`: crea reservas de prueba en la base de datos.
-- `listar-reservas.js`: consulta y muestra las reservas almacenadas.
-- `validar-reserva.js`: valida una instancia del modelo sin guardarla en MongoDB.
+- `crear-reservas.js`: script heredado de una versión anterior. Su implementación todavía no contempla el campo obligatorio `propietario` del modelo actual de reservas.
+- `listar-reservas.js`: consulta las reservas almacenadas en MongoDB y muestra sus datos mediante una tabla en la terminal - no contempla el campo obligatorio propietario.
+- `validar-reserva.js`: script heredado de una versión anterior. Su implementación todavía no está adaptada al esquema actual de reservas, que requiere el campo `propietario` y almacena la fecha como texto.
 
-## Alcance del TP14
+Los scripts heredados se conservan en el repositorio como parte de la estructura del proyecto, pero no se consideran procedimientos de comprobación funcional de la versión actual.
 
-El trabajo práctico amplía la aplicación de reservas del TP13 incorporando registro de usuarios, autenticación mediante bcrypt, sesiones persistentes en MongoDB y protección de las operaciones de escritura.
+## 24. Alcance del trabajo
 
-Se conservan las funcionalidades de reservas, búsqueda, filtros, ordenamiento, paginación y CRUD, tanto desde la interfaz web como desde la API REST.
+El trabajo práctico implementa un sistema de reservas con autenticación de usuarios, control de propiedad y protección de las operaciones de escritura.
 
-Las consultas continúan siendo públicas y las operaciones de escritura requieren una sesión autenticada.
+Las funcionalidades principales incluyen:
 
-La aplicación mantiene la separación de responsabilidades entre configuración, modelos, servicios, controladores, rutas, middleware y vistas.
+- Registro, inicio y cierre de sesión.
+- Almacenamiento de contraseñas mediante hashes.
+- Persistencia de usuarios, reservas y sesiones en MongoDB.
+- Asignación automática del propietario al crear una reserva.
+- Control de permisos para modificar, actualizar el estado y eliminar reservas.
+- Consulta restringida de la cuenta creadora.
+- Protección CSRF para formularios web y solicitudes API.
+- Limitación de intentos fallidos de inicio de sesión.
+- Configuración de cabeceras de seguridad mediante Helmet.
+- Interfaz web y API REST.
+- Validación de datos y manejo centralizado de errores.
+- Registro y seguimiento de solicitudes HTTP.
 
-No se implementan roles ni permisos por propiedad de los recursos, ya que corresponden a una unidad posterior.
+El proyecto se limita a las funcionalidades solicitadas para este trabajo práctico. No incorpora administración de roles, recuperación de contraseñas, autenticación mediante JWT ni otros mecanismos que no forman parte de su alcance.
 
-**Proyecto correspondiente al TP14 -- Reservas con autenticación y sesiones.**
+---
+
+**Documentación complementaria:** el archivo `EVIDENCIAS-TP15.md` contiene el detalle de las comprobaciones realizadas, con los datos utilizados, las solicitudes enviadas, los códigos de respuesta y las verificaciones posteriores.
